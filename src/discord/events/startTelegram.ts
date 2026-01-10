@@ -9,7 +9,7 @@ export default createEvent({
     async run(client) { // MUDANÇA 2: A palavra mágica 'async' evita o crash
         // Agora o framework sabe que isso é uma promessa e pode esperar
         await startTelegramMonitor(client).catch(err => {
-            console.error("Erro fatal no Telegram:", err);
+            console.error("Erro fatal:", err);
         });
     },
 });

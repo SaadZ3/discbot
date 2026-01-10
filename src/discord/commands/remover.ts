@@ -4,7 +4,7 @@ import { sendMessageToTelegram } from "../../functions/telegramListener.js";
 
 createCommand({
     name: "remover",
-    description: "Remove um produto do monitoramento no Telegram",
+    description: "Remove um produto do monitoramento",
     type: ApplicationCommandType.ChatInput,
     options: [
         {
@@ -26,7 +26,7 @@ createCommand({
 
             // Confirma no chat que o pedido saiu
             await interaction.editReply({
-                content: `🗑️ **Solicitação de Remoção Enviada:** \`/remover ${produto}\``
+                content: `**Solicitação de Remoção Enviada:** \`/remover ${produto}\``
             });
 
         } catch (error) {
