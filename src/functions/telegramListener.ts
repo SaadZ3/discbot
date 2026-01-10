@@ -4,11 +4,22 @@ import { StringSession } from "telegram/sessions";
 import { NewMessage } from "telegram/events";
 import { Client as DiscordClient, TextChannel } from "discord.js";
 
-// Variável para guardar o cliente e não reconectar à toa
 let telegramClient: TelegramClient | null = null;
 
+export async function sendMessageToTelegram(text: string) {
+    if (!telegramClient) {
+        throw new Error("Telegram ainda não está conectado! Aguarde o bot iniciar.");
+    }
+    if (!env.TELEGRAM_TARGET_CHAT_ID) {
+        throw new Error("ID do chat alvo não configurado no .env");
+    }
+    
+    // Tenta enviar. Se der erro de entidade, é porque o cache falhou, mas o getDialogs abaixo deve prevenir isso.
+    await telegramClient.sendMessage(env.TELEGRAM_TARGET_CHAT_ID, { message: text });
+}
+
 export async function startTelegramMonitor(discordClient: DiscordClient) {
-    if (telegramClient) return; // Já está rodando
+    if (telegramClient) return; 
 
     console.log("🔄 Iniciando conexão com Telegram...");
 
@@ -17,38 +28,36 @@ export async function startTelegramMonitor(discordClient: DiscordClient) {
         connectionRetries: 5,
     });
 
-    // Conecta sem pedir input, pois já temos a session
     await telegramClient.connect();
     console.log("✅ Telegram Conectado com Sucesso!");
 
-    // Evento: Nova Mensagem
+    // --- A CORREÇÃO ESTÁ AQUI ---
+    // Isso popula o cache interno com os chats recentes. 
+    // Sem isso, o bot não sabe quem é o ID que você colocou no .env.
+    console.log("📂 Carregando lista de chats para cache...");
+    await telegramClient.getDialogs({}); 
+    console.log("📂 Cache atualizado.");
+
     telegramClient.addEventHandler(async (event: any) => {
         const message = event.message;
+
+        // Ignora mensagens enviadas pelo próprio bot (evita loop)
+        if (message.out) return;
+
         const chat = await message.getChat();
 
-        // 🔍 DEBUG: Ajuda a descobrir o ID do grupo
-        // Quando seu bot rodar, mande uma mensagem no grupo que quer monitorar e olhe o terminal
-        console.log(`Mensagem recebida de: ${chat.title} | ID: ${chat.id.toString()}`);
-
-        // Filtro de Segurança: Só processa se for do grupo alvo (se definido no .env)
-        // Se env.TELEGRAM_TARGET_CHAT_ID não estiver definido, ele ignora o filtro (CUIDADO)
+        // Filtro de Segurança
         if (env.TELEGRAM_TARGET_CHAT_ID && chat.id.toString() !== env.TELEGRAM_TARGET_CHAT_ID.toString()) {
             return; 
         }
 
-        // Filtro de Conteúdo (Opcional): Ignorar mensagens sem links ou preços
-        // if (!message.text.includes("http") && !message.text.includes("R$")) {
-        //     return;
-        // }
-
-        // Enviar para o Discord
-        if (env.GUILD_ID) {
-            const channel = discordClient.channels.cache.get(env.GUILD_ID) as TextChannel;
+        // Enviar a resposta para o Discord
+        if (env.DISCORD_CHANNEL_ID) {
+            const channel = discordClient.channels.cache.get(env.DISCORD_CHANNEL_ID) as TextChannel;
             if (channel) {
-                // Aqui você pode formatar um Embed bonitão depois
-                channel.send(`🚨 **Oferta Detectada no Telegram!**\n\n${message.text}\n\n*Origem: ${chat.title}*`);
-            } else {
-                console.log("Canal do Discord não encontrado. Verifique o ID.");
+                // Formatação simples para a resposta
+                channel.send(`${message.text}`)
+                    .catch(err => console.error("Erro ao enviar no Discord:", err));
             }
         }
 
