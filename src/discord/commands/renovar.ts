@@ -18,6 +18,10 @@ createCommand({
             await interaction.editReply({
                 content: `🔄 **Renovando, aguarde... **`
             });
+            setTimeout(() => {
+                interaction.deleteReply()
+                    .catch(err => console.error("Não foi possível apagar a mensagem de limpeza:", err));
+            }, 4000)
 
         } catch (error) {
             console.error(error);
